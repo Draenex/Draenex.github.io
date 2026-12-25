@@ -146,7 +146,7 @@ function render(){const c=S.car;let h='';
   <p><button class="sec" data-a="garage">📤 Fiche garagiste</button></p>
   <h2>Carnet constructeur</h2><p><small>1. Copiez la demande et envoyez-la à Claude (ou donnez-la à votre garagiste). 2. Collez la réponse ici. Vérifiez les valeurs avec le carnet officiel.</small></p>
   <p><button data-a="prompt">1. Copier la demande</button> <button data-a="carnet">2. Importer la réponse</button></p>
-  <p><button class="sec" data-a="delcar">Supprimer ce véhicule</button></p><h2>Sauvegarde</h2><p><button data-a="export">Exporter mes données</button></p><p><label class="btn">Restaurer<input type="file" accept=".json" id="import" hidden></label></p>`}
+  <p><button class="sec" data-a="delcar">Supprimer ce véhicule</button></p><p><button class="sec" data-a="reset">♻️ Réglages par défaut</button></p><h2>Sauvegarde</h2><p><button data-a="export">Exporter mes données</button></p><p><label class="btn">Restaurer<input type="file" accept=".json" id="import" hidden></label></p>`}
  $('#app').innerHTML=h;
  $('nav').innerHTML=[['home','🚗','Accueil'],['check','✅','Check-list'],['pannes','🔧','Pannes'],['hist','🕘','Historique'],['fiche','📋','Fiche']].map(t=>`<button class="${tab===t[0]?'on':''}" data-t="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}
 function fiche(){const c=S.car;return[c.nom+' '+c.plaque,'VIN : '+c.vin,'Carburant : '+c.carburant,'Kilométrage : '+c.km,c.notes,'','À PRÉVOIR',
@@ -206,6 +206,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(a==='fix'){const p=S.pannes.find(x=>x.id===id);p.ok=!p.ok;save()}
  if(a==='car')ask('Véhicule',[['nom','Marque et modèle','text',c.nom],['plaque','Immatriculation','text',c.plaque],['vin','VIN','text',c.vin],['mec','1re mise en circulation','date',c.mec],['carburant','Carburant','text',c.carburant],['pneus','Pneus (dimensions, pression)','text',c.pneus],['assurance','Assurance / assistance','area',c.assurance],['kmAn','Kilomètres par an (estimation)','number',c.kmAn],['notes','Notes','area',c.notes]],v=>{Object.assign(c,v);c.kmAn=num(v.kmAn)});
  if(a==='ics')ics();
+ if(a==='reset'&&confirm('Tout effacer (véhicules, photos, historique, pannes) et revenir aux réglages par défaut ? Exportez vos données avant.')&&confirm('Confirmer l’effacement définitif ?')){D={cars:[fresh()],cur:0};S=D.cars[0];tab='home';save();scrollTo(0,0)}
  if(a==='garage')send('fiche-garagiste.txt','text/plain',fiche());
  if(a==='export')send('sauvegarde-voiture-'+today()+'.json','application/json',JSON.stringify(D));
  if(a==='huile')ask('Appoint d’huile',[['l','Litres ajoutés','number',''],['km','Kilométrage','number',c.km]],v=>{S.hist.push({id:uid(),nom:'Appoint huile '+num(v.l)+' L',huile:true,date:today(),km:num(v.km),cout:0,note:''});c.km=Math.max(c.km,num(v.km))});
