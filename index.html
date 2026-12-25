@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ma Voiture">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Ma Voiture</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060a18;color:#eef;font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:16px 0 4px}h2{font-size:18px;margin:22px 0 8px}
+.card{background:#1f2739;border:1px solid #333d55;border-radius:18px;padding:14px;margin:10px 0}
+.photo{width:100%;border-radius:18px;max-height:260px;object-fit:cover}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ok{background:#2f7d5b}.soon{background:#a8660f}.late{background:#a9302f}.none{background:#3a4258}
+small{opacity:.8}button,.btn{background:#2f5bd3;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-size:15px}
+button.sec{background:#3a4258}input,textarea,select{width:100%;padding:10px;margin:4px 0 10px;border-radius:10px;border:1px solid #445;background:#0f1528;color:#fff;font-size:16px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#10162a;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;font-size:13px}nav button.on{color:#f0a050}
+dialog{background:#1a2135;color:#fff;border:1px solid #445;border-radius:18px;width:92%;max-height:85vh}
+</style></head><body>
+<div id="app"></div>
+<nav></nav>
+<dialog id="dlg"><form id="form"></form></dialog>
+<script>
+const KEY='carnetAuto.v1';
+/* [nom, mois, km, conseil] — valeurs prudentes pour E85 + stage 1, à valider avec le garagiste */
+const DEF=[
+['Contrôle technique',24,0,'Date exacte sur le dernier procès-verbal.'],
+['Vidange + filtre à huile',12,10000,'Intervalle raccourci (E85 + stage 1). Huile à la norme du carnet constructeur, joint de bouchon.'],
+['Niveau d’huile à la jauge',1,1000,'À froid, à plat. Ce moteur est connu pour pouvoir consommer de l’huile : noter chaque appoint.'],
+['Bougies d’allumage',36,30000,'Intervalle prudent en E85 + stage 1. Référence et indice thermique à confirmer avec le préparateur.'],
+['Filtre à air',36,45000,'Contrôler à chaque vidange.'],
+['Filtre d’habitacle',12,20000,''],
+['Liquide de frein',24,0,'DOT 4.'],
+['Liquide de refroidissement',48,80000,'Demander à Nissan la date du dernier remplacement.'],
+['Chaîne de distribution (écoute, diagnostic)',12,15000,'Pas de remplacement programmé. Consulter vite si cliquetis au démarrage à froid ou voyant moteur.'],
+['Courroie d’accessoires et galets',48,60000,'Fissures, bruit.'],
+['Diagnostic électronique (E85 / reprog)',12,15000,'Codes défaut, corrections de richesse, ratés d’allumage, pression de suralimentation.'],
+['Durites, injecteurs, fuites (E85)',12,15000,'Odeur de carburant, durites craquelées, durites de turbo.'],
+['Embrayage ou huile de boîte',48,60000,'Selon la boîte : manuelle ou automatique Xtronic.'],
+['Freins (plaquettes, disques)',12,15000,''],
+['Pneus : pression',1,0,'À froid, roue de secours ou kit anticrevaison compris.'],
+['Pneus : usure et permutation',12,10000,'Témoin légal 1,6 mm. Vérifier le parallélisme si usure irrégulière.'],
+['Trains roulants et amortisseurs',12,20000,'Rotules, silentblocs, biellettes, soufflets.'],
+['Niveaux (refroidissement, frein, lave-glace)',1,0,''],
+['Éclairage et balais d’essuie-glace',12,0,''],
+['Batterie 12 V',12,0,'Test avant l’hiver.'],
+['Climatisation',24,0,''],
+['Échappement et dépollution',12,20000,'Fuites, sondes, fumée.'],
+['Carrosserie et soubassement',12,0,'Corrosion, évacuations d’eau.'],
+['Équipement obligatoire (gilet, triangle)',12,0,''],
+['Assurance (échéance)',12,0,'Déclarer les modifications moteur.'],
+['Campagnes de rappel Nissan',12,0,'Vérifier avec le VIN.']];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const toItem=d=>({id:uid(),nom:d[0],mois:d[1],km:d[2],tip:d[3],date:'',kmDue:0});
+const fresh=()=>({car:{nom:'Nissan Qashqai J11 N-Connecta',plaque:'',vin:'',mec:'',carburant:'E85 (essence 2018, stage 1 ≈ 140 ch)',pneus:'',assurance:'',notes:'Moteur à confirmer (case D.2 / P.2 de la carte grise).',km:120000,kmAn:15000,photo:''},items:DEF.map(toItem),hist:[],pannes:[],pleins:[]});
+let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!D)D={cars:[fresh()],cur:0};else if(!D.cars)D={cars:[D],cur:0};
+D.cars.forEach(v=>v.pleins=v.pleins||[]);let S=D.cars[D.cur]||D.cars[0];
+let tab='home';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('Enregistrement impossible (stockage plein ou bloqué).')}render()};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const day=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const fr=s=>s?day(s).toLocaleDateString('fr-FR'):'—';
+function addMonths(s,m){const d=day(s),j=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+m);d.setDate(Math.min(j,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)}
+const diff=s=>Math.round((day(s)-day(today()))/864e5);
+/* date prévisible : la plus proche entre l'échéance date et l'échéance km estimée */
+function due(i){const c=[];if(i.date)c.push(i.date);
+ if(i.kmDue&&S.car.kmAn>0){const d=new Date();d.setDate(d.getDate()+Math.max(0,Math.round((i.kmDue-S.car.km)/S.car.kmAn*365)));c.push(iso(d))}
+ return c.sort()[0]||''}
+function status(i){if(!i.date&&!i.kmDue)return['none','À renseigner'];
+ const j=i.date?diff(i.date):1e9,k=i.kmDue?i.kmDue-S.car.km:1e9;
+ if(j<0||k<=0)return['late','En retard'];
+ const sj=i.mois&&i.mois<=1?7:30;
+ if(j<=sj||k<=1000)return['soon','Bientôt'];return['ok','À jour']}
+const rank={late:0,soon:1,none:3,ok:2};
+function render(){const c=S.car;let h='';
+ if(tab==='home'){const l=[...S.items].sort((a,b)=>rank[status(a)[0]]-rank[status(b)[0]]||(due(a)||'9').localeCompare(due(b)||'9'));
+  h=`<div class="row"><select id="pick">${D.cars.map((v,n)=>`<option value="${n}" ${v===S?'selected':''}>${esc(v.car.nom)} ${esc(v.car.plaque)}</option>`).join('')}</select><button data-a="add">+</button></div>`+(c.photo?`<img class="photo" src="${esc(c.photo)}" alt="">`:'')+`<h1>${esc(c.nom)}</h1><div>${esc(c.plaque)}</div>
+  <div class="card row"><b>${Number(c.km).toLocaleString('fr-FR')} km</b><button data-a="km">Mettre à jour</button></div>
+  <h2>Échéances</h2><p><small>« À renseigner » : touchez Régler, ou Valider avec la date et le km de la dernière intervention.</small></p>`+l.map(i=>{const[s,t]=status(i);return`<div class="card ${s}"><div class="row"><b>${esc(i.nom)}</b><small>${t}</small></div>
+  ${i.tip?`<div><small>${esc(i.tip)}</small></div>`:''}<small>Date : ${fr(i.date)}${i.kmDue?' · '+i.kmDue.toLocaleString('fr-FR')+' km':''}</small><div class="row" style="margin-top:8px"><button class="sec" data-a="edit" data-id="${i.id}">Régler</button><button class="sec" data-a="done" data-id="${i.id}">Valider ✍️</button></div></div>`}).join('')+
+  `<p><button data-a="edit">+ Point de surveillance</button></p><p><button data-a="garage">📤 Fiche pour le garagiste</button></p><p><button data-a="ics">📅 Envoyer les rappels au calendrier</button></p>`}
+ if(tab==='pannes'){h='<h1>Pannes</h1><button data-a="panne">⚠️ Signaler</button>'+S.pannes.map(p=>`<div class="card ${p.ok?'none':'late'}"><b>${esc(p.txt)}</b><br><small>${fr(p.date)} · ${p.km} km</small><p><button class="sec" data-a="fix" data-id="${p.id}">${p.ok?'Rouvrir':'Résolue'}</button></p></div>`).join('')}
+ if(tab==='hist'){const tot=S.hist.reduce((a,x)=>a+x.cout,0);h=`<h1>Historique</h1><p>Total : ${tot.toFixed(2)} €</p><button data-a="depense">+ Intervention ou dépense</button>`+[...S.hist].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="card"><div class="row"><b>${esc(x.nom)}</b><span>${x.cout.toFixed(2)} €</span></div><small>${fr(x.date)} · ${x.km} km ${esc(x.note)}</small><p><button class="sec" data-a="delh" data-id="${x.id}">Supprimer</button></p></div>`).join('')}
+ if(tab==='pleins'){h=pleinsView()}
+ if(tab==='fiche'){h=`<h1>Fiche véhicule</h1><div class="card">${[['Carte grise (VIN)',c.vin],['1re mise en circulation',fr(c.mec)],['Carburant',c.carburant],['Pneus',c.pneus],['Assurance / assistance',c.assurance],['Notes',c.notes]].map(r=>`<p><small>${r[0]}</small><br>${esc(r[1]||'—')}</p>`).join('')}<button data-a="car">Modifier</button></div>
+  <p><label class="btn">📷 Photo<input type="file" accept="image/*" id="photo" hidden></label></p>
+  <h2>Carnet constructeur</h2><p><small>1. Copiez la demande et envoyez-la à Claude (ou donnez-la à votre garagiste). 2. Collez la réponse ici. Vérifiez les valeurs avec le carnet officiel.</small></p>
+  <p><button data-a="prompt">1. Copier la demande</button> <button data-a="carnet">2. Importer la réponse</button></p>
+  <p><button class="sec" data-a="delcar">Supprimer ce véhicule</button></p><h2>Sauvegarde</h2><p><button data-a="export">Exporter mes données</button></p><p><label class="btn">Restaurer<input type="file" accept=".json" id="import" hidden></label></p>`}
+ $('#app').innerHTML=h;
+ $('nav').innerHTML=[['home','🚗 Accueil'],['pannes','🔧 Pannes'],['pleins','⛽ Pleins'],['hist','🕘 Historique'],['fiche','📋 Fiche']].map(t=>`<button class="${tab===t[0]?'on':''}" data-t="${t[0]}">${t[1]}</button>`).join('')}
+/* conso calculée entre deux pleins complets */
+function pleinsView(){const l=[...S.pleins].sort((a,b)=>a.km-b.km);let prev=null,L=0;
+ const rows=l.map(p=>{L+=p.l;let c='';if(p.full){if(prev!==null&&p.km>prev)c=(L/(p.km-prev)*100).toFixed(1)+' L/100';prev=p.km;L=0}return{...p,c}}).reverse();
+ return'<h1>Pleins et huile</h1><p><button data-a="plein">+ Plein</button> <button class="sec" data-a="huile">+ Appoint d’huile</button></p><p><small>Une hausse durable de la consommation de carburant ou d’huile mérite un contrôle.</small></p>'+
+ rows.map(p=>`<div class="card"><div class="row"><b>${esc(p.type)} · ${p.l} L</b><span>${p.c}</span></div><small>${fr(p.date)} · ${p.km} km · ${p.prix.toFixed(2)} €</small><p><button class="sec" data-a="delp" data-id="${p.id}">Supprimer</button></p></div>`).join('')+
+ S.hist.filter(x=>x.huile).map(x=>`<div class="card soon">${esc(x.nom)} · ${fr(x.date)} · ${x.km} km</div>`).join('')}
+function fiche(){const c=S.car;return[c.nom+' '+c.plaque,'VIN : '+c.vin,'Carburant : '+c.carburant,'Kilométrage : '+c.km,c.notes,'','À PRÉVOIR',
+ ...S.items.filter(i=>['late','soon','none'].includes(status(i)[0])&&i.mois>1).map(i=>'- '+i.nom+' : '+status(i)[1]+(i.date?' ('+fr(i.date)+')':'')),'','PANNES EN COURS',
+ ...S.pannes.filter(p=>!p.ok).map(p=>'- '+p.txt),'','HISTORIQUE',...[...S.hist].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'- '+fr(x.date)+' · '+x.km+' km · '+x.nom+' '+x.note)].join('\n')}
+/* plan automatique selon les caractéristiques (repères généraux, pas le carnet constructeur) */
+function plan(o){const oui=x=>/^o/i.test(x.trim()),el=/^[eé]l/i.test(o.carb),die=/^[dg]/i.test(o.carb)&&!/gpl/i.test(o.carb),e85=/e85|flex|[eé]thanol/i.test(o.carb),courroie=/^c(?!ha)/i.test(o.dist),auto=/^a/i.test(o.bv);
+ let l=DEF.filter(d=>!/Bougies|Chaîne|E85|Vidange|huile|Échappement|Courroie|Embrayage/.test(d[0])).map(d=>[...d]);
+ l.push(['Contrôle pollution (utilitaire)',12,0,'À supprimer pour une voiture particulière.']);
+ if(!/^u/i.test(o.type))l.pop();
+ if(!el){l.push(['Vidange + filtre à huile',12,e85?10000:die?20000:15000,'Vérifier la norme d’huile et l’intervalle constructeur.'],['Niveau d’huile à la jauge',1,1000,''],['Échappement et dépollution',12,20000,''],['Courroie d’accessoires',48,60000,''],
+  courroie?['Courroie de distribution + pompe à eau',72,120000,'Intervalle constructeur impératif.']:['Chaîne de distribution (écoute)',12,15000,''],
+  die?['Filtre à gazole',24,40000,'']:['Bougies d’allumage',48,e85?30000:60000,'']);
+  l.push(auto?['Huile de boîte automatique',48,60000,'']:['Embrayage',12,20000,'']);
+  if(die)l.push(['AdBlue et filtre à particules',12,15000,'Si équipé.'])}
+ else l.push(['Batterie de traction et câble de charge',12,20000,''],['Huile de réducteur',48,60000,'Selon constructeur.']);
+ if(e85)l.push(['Diagnostic électronique (E85)',12,15000,''],['Durites et injecteurs (E85)',12,15000,'']);
+ if(oui(o.stage))l.push(['Contrôle reprogrammation (pression turbo, ratés)',12,15000,'']);
+ return l.map(toItem)}
+const PROMPT=c=>`Donne le plan d'entretien constructeur de : ${c.nom}, ${c.carburant}, 1re mise en circulation ${c.mec||'?'}, ${c.km} km. Cherche les sources sur le web et signale ce qui est incertain. Termine par un bloc JSON seul, au format : [{"nom":"Vidange","mois":12,"km":15000,"conseil":"norme d'huile"}] (mois et km = périodicité, 0 si sans objet).`;
+function importCarnet(txt){let l;try{l=JSON.parse(txt.slice(txt.indexOf('['),txt.lastIndexOf(']')+1)).filter(x=>x&&x.nom);if(!l.length)throw 0}catch(e){return alert('Réponse non reconnue : collez le bloc JSON complet.')}
+ const key=n=>n.toLowerCase().replace(/[^a-zà-ÿ]/g,'').slice(0,12);
+ l.forEach(x=>{const d=[String(x.nom),num(x.mois),num(x.km),String(x.conseil||'')];const i=S.items.find(y=>key(y.nom)===key(d[0]));
+  if(i)Object.assign(i,{mois:d[1],km:d[2],tip:d[3]||i.tip});else S.items.push(toItem(d))});
+ alert(l.length+' points importés.')}
+/* formulaire générique */
+function ask(title,fields,ok,del){const f=$('#form');
+ f.innerHTML=`<h2>${esc(title)}</h2>`+fields.map(([n,l,t,v])=>`<label>${l}${t==='area'?`<textarea name="${n}">${esc(v)}</textarea>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t==='number'?'step="any" min="0" inputmode="decimal"':''}>`}</label>`).join('')+
+ `<div class="row"><button type="button" class="sec" id="no">Annuler</button>${del?'<button type="button" class="late" id="del">Supprimer</button>':''}<button>Enregistrer</button></div>`;
+ f.onsubmit=e=>{e.preventDefault();$('#dlg').close();ok(Object.fromEntries(new FormData(f)));save()};
+ $('#no').onclick=()=>$('#dlg').close();
+ if(del)$('#del').onclick=()=>{if(confirm('Supprimer ?')){del();$('#dlg').close();save()}};
+ $('#dlg').showModal()}
+async function send(name,type,text){const file=new File([text],name,{type});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click()}
+function ics(){const t=s=>s.replace(/[\\;,]/g,m=>'\\'+m);const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+ const ev=S.items.filter(due).map(i=>{let d=due(i);if(d<today())d=today();const n=new Date(day(d));n.setDate(n.getDate()+1);
+  return['BEGIN:VEVENT','UID:'+i.id+'@carnet-auto','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d.replace(/-/g,''),'DTEND;VALUE=DATE:'+iso(n).replace(/-/g,''),
+  'SUMMARY:'+t('🚗 '+S.car.nom+' : '+i.nom+(i.kmDue?' ('+i.kmDue+' km)':'')),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+t(i.nom),'TRIGGER:-P'+(i.mois&&i.mois<=1?1:30)+'D','END:VALARM','END:VEVENT'].join('\r\n')});
+ if(!ev.length)return alert("Renseignez d'abord au moins une échéance.");
+ send('rappels-voiture.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CarnetAuto//FR',...ev,'END:VCALENDAR',''].join('\r\n'))}
+const num=v=>Number(v)||0;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){tab=b.dataset.t;render();scrollTo(0,0);return}
+ const a=b.dataset.a,id=b.dataset.id,i=S.items.find(x=>x.id===id),c=S.car;
+ if(a==='km')ask('Kilométrage',[['km','Compteur actuel','number',c.km]],v=>c.km=num(v.km));
+ if(a==='edit'){const x=i||{nom:'',mois:12,km:0,date:'',kmDue:0};ask(i?'Régler':'Nouveau point',[['nom','Nom','text',x.nom],['date','Prochaine date','date',x.date],['kmDue','Prochain kilométrage','number',x.kmDue||''],['mois','Périodicité (mois)','number',x.mois||''],['km','Périodicité (km)','number',x.km||'']],
+   v=>{Object.assign(x,{nom:v.nom||'Sans nom',date:v.date,kmDue:num(v.kmDue),mois:num(v.mois),km:num(v.km)});if(!i){x.id=uid();S.items.push(x)}},i&&(()=>S.items=S.items.filter(y=>y!==i)))}
+ if(a==='done')ask('Valider : '+i.nom,[['date','Fait le','date',today()],['k','Kilométrage','number',c.km],['cout','Coût (€)','number',''],['note','Note','text','']],v=>{const d=v.date||today(),k=num(v.k);
+   S.hist.push({id:uid(),nom:i.nom,date:d,km:k,cout:num(v.cout),note:v.note});c.km=Math.max(c.km,k);
+   i.date=i.mois?addMonths(d,i.mois):'';i.kmDue=i.km?k+i.km:0});
+ if(a==='depense')ask('Intervention ou dépense',[['nom','Intitulé','text',''],['date','Date','date',today()],['k','Kilométrage','number',c.km],['cout','Coût (€)','number',''],['note','Note','text','']],v=>S.hist.push({id:uid(),nom:v.nom||'Dépense',date:v.date||today(),km:num(v.k),cout:num(v.cout),note:v.note}));
+ if(a==='delh'&&confirm('Supprimer cette ligne ?')){S.hist=S.hist.filter(x=>x.id!==id);save()}
+ if(a==='panne')ask('Signaler une panne',[['txt','Description','area','']],v=>S.pannes.unshift({id:uid(),txt:v.txt||'Panne',date:today(),km:c.km,ok:false}));
+ if(a==='fix'){const p=S.pannes.find(x=>x.id===id);p.ok=!p.ok;save()}
+ if(a==='car')ask('Véhicule',[['nom','Marque et modèle','text',c.nom],['plaque','Immatriculation','text',c.plaque],['vin','VIN','text',c.vin],['mec','1re mise en circulation','date',c.mec],['carburant','Carburant','text',c.carburant],['pneus','Pneus (dimensions, pression)','text',c.pneus],['assurance','Assurance / assistance','area',c.assurance],['kmAn','Kilomètres par an (estimation)','number',c.kmAn],['notes','Notes','area',c.notes]],v=>{Object.assign(c,v);c.kmAn=num(v.kmAn)});
+ if(a==='ics')ics();
+ if(a==='garage')send('fiche-garagiste.txt','text/plain',fiche());
+ if(a==='plein')ask('Plein',[['date','Date','date',today()],['km','Kilométrage','number',c.km],['l','Litres','number',''],['prix','Montant (€)','number',''],['type','Carburant','text','E85'],['full','Plein complet ? (oui / non)','text','oui']],v=>{S.pleins.push({id:uid(),date:v.date||today(),km:num(v.km),l:num(v.l),prix:num(v.prix),type:v.type,full:!/^n/i.test(v.full)});c.km=Math.max(c.km,num(v.km))});
+ if(a==='huile')ask('Appoint d’huile',[['l','Litres ajoutés','number',''],['km','Kilométrage','number',c.km]],v=>{S.hist.push({id:uid(),nom:'Appoint huile '+num(v.l)+' L',huile:true,date:today(),km:num(v.km),cout:0,note:''});c.km=Math.max(c.km,num(v.km))});
+ if(a==='add')ask('Nouveau véhicule',[['nom','Marque, modèle, moteur','text',''],['plaque','Immatriculation','text',''],['mec','1re mise en circulation','date',''],['km','Kilométrage','number',''],['carb','Carburant : essence, diesel, E85, GPL, électrique','text','essence'],['dist','Distribution : chaîne ou courroie','text','courroie'],['bv','Boîte : manuelle ou automatique','text','manuelle'],['type','Particulière ou utilitaire','text','particulière'],['stage','Reprogrammé ? (oui / non)','text','non']],v=>{const n=fresh();Object.assign(n.car,{nom:v.nom||'Véhicule',plaque:v.plaque,mec:v.mec,km:num(v.km),carburant:v.carb,notes:''});n.items=plan(v);
+   if(v.mec){const ct=n.items.find(x=>x.nom==='Contrôle technique');let d=addMonths(v.mec,48);if(d>=today())ct.date=d}
+   D.cars.push(n);D.cur=D.cars.length-1;S=n;tab='home';setTimeout(()=>alert('Plan indicatif créé. Importez le carnet constructeur depuis Fiche pour l’affiner.'))});
+ if(a==='prompt')navigator.clipboard.writeText(PROMPT(c)).then(()=>alert('Demande copiée.'),()=>prompt('Copiez ce texte :',PROMPT(c)));
+ if(a==='carnet')ask('Importer le carnet',[['t','Collez la réponse','area','']],v=>importCarnet(v.t));
+ if(a==='delcar'){if(D.cars.length<2)return alert('Impossible : c’est le seul véhicule.');if(confirm('Supprimer '+c.nom+' et tout son historique ?')){D.cars.splice(D.cars.indexOf(S),1);D.cur=0;S=D.cars[0];tab='home';save()}}
+ if(a==='delp'&&confirm('Supprimer ce plein ?')){S.pleins=S.pleins.filter(x=>x.id!==id);save()}
+ if(a==='export')send('sauvegarde-voiture-'+today()+'.json','application/json',JSON.stringify(D));
+});
+document.addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f&&e.target.id!=='pick')return;
+ if(e.target.id==='photo'){const img=new Image();img.onload=()=>{const r=Math.min(1,900/img.width),cv=document.createElement('canvas');cv.width=img.width*r;cv.height=img.height*r;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.car.photo=cv.toDataURL('image/jpeg',.75);save();URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f)}
+ if(e.target.id==='pick'){D.cur=num(e.target.value);S=D.cars[D.cur];save()}
+ if(e.target.id==='import'){try{let d=JSON.parse(await f.text());if(!d.cars)d={cars:[d],cur:0};
+  if(!d.cars.length||!d.cars.every(v=>v.car&&[v.items,v.hist,v.pannes].every(Array.isArray)))throw 0;
+  d.cars.forEach(v=>{v.car.km=num(v.car.km);v.hist.forEach(x=>x.cout=num(x.cout));v.items.forEach(x=>x.kmDue=num(x.kmDue));v.pleins=(v.pleins||[]).map(p=>({...p,km:num(p.km),l:num(p.l),prix:num(p.prix)}))});
+  if(confirm('Remplacer les données actuelles ?')){D=d;D.cur=0;S=D.cars[0];save()}}catch(_){alert('Fichier non reconnu.')}}
+});
+render();
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
