@@ -43,6 +43,10 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d1326f2;bor
 nav button{flex:1;background:none;color:#8f9bbd;font-size:11px;padding:4px 0}nav button span{display:block;font-size:22px}nav button.on{color:#fff;background:#232e52}
 dialog{background:#161e34;color:#fff;border:1px solid #39446a;border-radius:22px;width:92%;max-height:85vh}dialog::backdrop{background:#000a}
 .group .item{flex:1;min-width:0}.group>.row~.row{margin:0}.ras{padding:14px 0;width:58px;flex:none;background:#2a3350}
+nav[hidden]{display:none}button:disabled{opacity:.4}button.state{width:100%;text-align:left;color:inherit}
+#app{min-height:80vh}.dots{display:flex;justify-content:center;align-items:center;gap:8px;height:20px}.dots i{width:8px;height:8px;border-radius:50%;background:#ffffff33;font-style:normal}.dots i.on{width:22px;border-radius:5px;background:#fff}.dots i.plus{background:none;color:#8f9bbd;line-height:8px}
+.newcar{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;height:calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin-bottom:-90px;background:#161e34;border:3px dashed #3563e9;border-radius:30px;font-size:20px}
+.newcar span{font-size:110px;line-height:1;font-weight:200}
 </style></head><body>
 <div id="app"></div>
 <nav></nav>
@@ -133,27 +137,40 @@ const mark={ok:'✓',soon:'!',late:'!',none:'?'};
 const line=i=>{const s=status(i)[0];return`<button class="item ${s}" data-a="open" data-id="${i.id}"><span class="ic">${icon(i.nom)}</span><span class="txt">${esc(i.nom)}<small>${left(i)}</small>${s==='none'||isState(i)?'':`<div class="bar"><i style="width:${used(i)}%"></i></div>`}</span><span class="mark">${mark[s]}</span></button>`};
 const CAR='<svg viewBox="0 0 120 60" fill="currentColor"><path d="M8 42v-9q1-5 9-7l14-2 14-13q4-3 10-3h24q7 0 12 6l9 10q11 2 13 8v10h-9a11 11 0 0 0-22 0H44a11 11 0 0 0-22 0zm35-19h19V13H54zm23 0h19l-8-9q-2-1-5-1h-6z"/><circle cx="33" cy="45" r="8"/><circle cx="93" cy="45" r="8"/></svg>';
 function home(){const c=S.car,l=S.items,n={late:0,soon:0,ok:0,none:0};l.forEach(i=>n[status(i)[0]]++);
- const open=S.pannes.filter(p=>!p.ok).length,known=l.length-n.none,pct=known?Math.round(n.ok/known*100):0;
- const st=n.late||open?['late',n.late?n.late+' action(s) en retard':open+' panne(s) en cours','À traiter en priorité']:n.soon?['soon',n.soon+' chose(s) à prévoir','Rien en retard']:n.none?['none','Carnet à compléter',n.none+' point(s) à renseigner']:['ok','Tout est OK ✅','Bonne route !'];
+ const open=S.pannes.filter(p=>!p.ok).length,pct=l.length?Math.floor((l.length-n.none)/l.length*100):100;
+ const st=n.late||open?['late',n.late?n.late+' action(s) en retard':open+' panne(s) en cours','À traiter en priorité']:n.soon?['soon',n.soon+' chose(s) à prévoir','Rien en retard']:['ok','Tout est OK ✅','Bonne route !'];
  const keys=[/technique/i,/vidange|batterie de traction/i,/bougie|gazole/i,/frein/i,/pneus : usure|pneu/i,/distribution/i].map(r=>l.find(i=>r.test(i.nom))).filter(Boolean);
  const todo=sorted(l.filter(i=>['late','soon'].includes(status(i)[0])));
- return`<div class="top row"><select id="pick">${D.cars.map((v,k)=>`<option value="${k}" ${v===S?'selected':''}>${esc(v.car.nom)}</option>`).join('')}</select><button data-a="add">＋</button></div>
+ return`<div class="dots">${D.cars.map(v=>`<i class="${v===S?'on':''}"></i>`).join('')}<i class="plus">＋</i></div>
  <div class="hero">${c.photo?`<img src="${esc(c.photo)}" alt="">`:CAR}<label class="cam">📷 ${c.photo?'':'Ajouter une photo'}<input type="file" accept="image/*" id="photo" hidden></label>
  <div class="veil"><div><b>${esc(c.nom)}</b>${c.plaque?`<span class="plate">${esc(c.plaque)}</span>`:''}</div><button class="km" data-a="km">${nb(c.km)} km ✎</button></div></div>
- <div class="card state ${st[0]}"><div class="ring" style="--p:${pct}"><span>${known?pct+'%':'?'}</span></div><div><b>${st[1]}</b><small>${st[2]}<br>${n.ok} à jour sur ${known} renseigné(s)</small></div></div>
- <div class="counts">${[['late','Retard'],['soon','Bientôt'],['ok','À jour'],['none','Inconnu']].map(x=>`<button class="${x[0]}" data-t="check"><strong>${n[x[0]]}</strong>${x[1]}</button>`).join('')}</div>
+ ${n.none?`<button class="card state none wide" data-a="filtre" data-id="none"><div class="ring" style="--p:${pct}"><span>${pct}%</span></div><div><b>Carnet à compléter</b><small>${n.none} point(s) à renseigner sur ${l.length}</small></div></button>`:`<div class="card state ${st[0]}"><div class="ring" style="--p:100"><span>${mark[st[0]]}</span></div><div><b>${st[1]}</b><small>${st[2]}</small></div></div>`}
+ <div class="counts">${[['late','Retard'],['soon','Bientôt'],['ok','À jour'],['none','Inconnu']].map(x=>`<button class="${x[0]}" data-a="filtre" data-id="${x[0]}" ${n[x[0]]?'':'disabled'}><strong>${n[x[0]]}</strong>${x[1]}</button>`).join('')}</div>
  ${open?`<button class="item late" data-t="pannes"><span class="ic">⚠️</span><span class="txt">${open} panne(s) en cours<small>Voir le détail</small></span></button>`:''}
  <h2>Points clés</h2><div class="tiles">${keys.map(i=>{const s=status(i)[0];return`<button class="tile ${s}" data-a="open" data-id="${i.id}"><div class="row"><span class="ic">${icon(i.nom)}</span><span class="mark ${s}">${mark[s]}</span></div><b>${esc(i.nom.split(/ [+(:]/)[0])}</b><em>${left(i)}</em>${isState(i)?'':`<div class="bar"><i style="width:${used(i)}%"></i></div>`}</button>`}).join('')}</div>
  <h2>À faire et à prévoir</h2>${todo.map(line).join('')||`<div class="card">${n.none?'Renseignez la check-list pour activer les rappels.':'✅ Rien à prévoir pour le moment.'}</div>`}
  <p><button data-a="ics">📅 Rappels calendrier</button> <button class="sec" data-a="huile">🛢️ Appoint d’huile</button></p>`}
-function check(){return`<h1>Check-list</h1><p><small>RAS = rien à signaler à ce jour. Fait = réalisé aujourd’hui.</small></p><button data-a="allras">✓ Tout marquer RAS</button>`+GROUPS.map((g,k)=>{const l=sorted(S.items.filter(i=>GROUPS.findIndex(x=>x[1].test(i.nom))===k));if(!l.length)return'';const ok=l.filter(i=>status(i)[0]==='ok').length;
+let filtre='';
+const TITRES={late:'En retard',soon:'Bientôt',ok:'À jour',none:'Inconnu'};
+function filtered(){const l=sorted(S.items.filter(i=>status(i)[0]===filtre));
+ return`<h1>${TITRES[filtre]} (${l.length})</h1><button class="sec" data-a="tout">← Toute la check-list</button>`+(l.map(i=>`<div class="row">${line(i)}<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button></div>`).join('')||'<div class="card">✅ Plus aucun point ici.</div>')}
+function check(){if(filtre)return filtered();return`<h1>Check-list</h1><p><small>RAS = rien à signaler à ce jour. Fait = réalisé aujourd’hui.</small></p><button data-a="allras">✓ Tout marquer RAS</button>`+GROUPS.map((g,k)=>{const l=sorted(S.items.filter(i=>GROUPS.findIndex(x=>x[1].test(i.nom))===k));if(!l.length)return'';const ok=l.filter(i=>status(i)[0]==='ok').length;
  return`<div class="group"><div class="row"><h2>${g[0]}</h2><small>${ok}/${l.length} ✓</small></div><div class="bar ok"><i style="width:${ok/l.length*100}%"></i></div>${l.map(i=>`<div class="row">${line(i)}<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button></div>`).join('')}</div>`}).join('')+
  `<p><button data-a="edit">+ Point de surveillance</button> <button class="sec" data-a="garage">📤 Fiche garagiste</button></p>`}
 function detail(i){const s=status(i)[0];$('#form').innerHTML=`<h1>${icon(i.nom)} ${esc(i.nom)}</h1><div class="card state ${s}"><div class="ring" style="--p:${used(i)}"><span>${mark[s]}</span></div><div><b>${left(i)}</b><small>${i.date?fr(i.date):''}${i.kmDue?'<br>à '+nb(i.kmDue)+' km':''}</small></div></div>${i.tip?`<p><small>${esc(i.tip)}</small></p>`:''}
  <div class="row"><button type="button" class="sec" id="no">Fermer</button><button type="button" class="sec" data-a="edit" data-id="${i.id}">Régler</button>${isState(i)?`<button type="button" data-a="ras" data-id="${i.id}">RAS ✓</button></div><div class="row" style="margin-top:8px"><button type="button" class="sec" data-a="watch" data-id="${i.id}">⚠️ À surveiller</button><button type="button" class="sec" data-a="done" data-id="${i.id}">🔁 Changé / réparé</button></div>`:`<button type="button" data-a="done" data-id="${i.id}">Valider ✓</button></div>`}`;
  $('#no').onclick=()=>$('#dlg').close();$('#dlg').showModal()}
+let addPage=false;
+function slide(dir){const n=D.cars.length,pos=addPage?n:D.cars.indexOf(S),next=Math.max(0,Math.min(n,pos+dir));if(next===pos)return;
+ addPage=next===n;if(!addPage){D.cur=next;S=D.cars[next]}save();scrollTo(0,0);
+ $('#app').animate([{transform:`translateX(${dir*60}px)`,opacity:.2},{transform:'none',opacity:1}],220)}
+let t0=null;
+document.addEventListener('touchstart',e=>{t0=tab==='home'&&e.touches.length===1&&!$('#dlg').open?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+document.addEventListener('touchend',e=>{if(!t0)return;const x=e.changedTouches[0].clientX-t0[0],y=e.changedTouches[0].clientY-t0[1];t0=null;
+ if(Math.abs(x)>60&&Math.abs(x)>Math.abs(y)*1.5)slide(x<0?1:-1)},{passive:true});
 function render(){const c=S.car;let h='';
- if(tab==='home')h=home();
+ $('nav').hidden=addPage&&tab==='home';
+ if(tab==='home')h=addPage?`<button class="newcar" data-a="add"><span>＋</span>Ajouter une voiture<small>Glissez vers la droite pour revenir</small></button>`:home();
  if(tab==='check')h=check();
  if(tab==='pannes'){h='<h1>Pannes</h1><button data-a="panne">⚠️ Signaler</button>'+S.pannes.map(p=>`<div class="card ${p.ok?'none':'late'}"><b>${esc(p.txt)}</b><br><small>${fr(p.date)} · ${p.km} km</small><p><button class="sec" data-a="fix" data-id="${p.id}">${p.ok?'Rouvrir':'Résolue'}</button></p></div>`).join('')}
  if(tab==='hist'){const tot=S.hist.reduce((a,x)=>a+x.cout,0);h=`<h1>Historique</h1><p>Total : ${tot.toFixed(2)} €</p><button data-a="depense">+ Intervention ou dépense</button>`+[...S.hist].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="card"><div class="row"><b>${esc(x.nom)}</b><span>${x.cout.toFixed(2)} €</span></div><small>${fr(x.date)} · ${x.km} km ${esc(x.note)}</small><p><button class="sec" data-a="delh" data-id="${x.id}">Supprimer</button></p></div>`).join('')}
@@ -207,9 +224,11 @@ function ics(){const t=s=>s.replace(/[\\;,]/g,m=>'\\'+m);const stamp=new Date().
  send('rappels-voiture.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CarnetAuto//FR',...ev,'END:VCALENDAR',''].join('\r\n'))}
 const num=v=>Number(v)||0;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.t){tab=b.dataset.t;render();scrollTo(0,0);return}
+ if(b.dataset.t){filtre='';addPage=false;tab=b.dataset.t;render();scrollTo(0,0);return}
  const a=b.dataset.a,id=b.dataset.id,i=S.items.find(x=>x.id===id),c=S.car;
  if(a==='open')detail(i);
+ if(a==='filtre'){filtre=id;tab='check';render();scrollTo(0,0);return}
+ if(a==='tout'){filtre='';render();return}
  if(['ras','watch','allras'].includes(a)&&$('#dlg').open)$('#dlg').close();
  if(a==='ras'){if(isState(i)){i.etat='ok';i.vu=today();save()}else{const d=today(),nd=i.mois?addMonths(d,i.mois):'',nk=i.km?c.km+i.km:0;
    if(confirm(i.nom+' : fait aujourd’hui à '+nb(c.km)+' km ?'+(nd?'\nProchaine échéance : '+fr(nd):'')+(nk?' ou '+nb(nk)+' km':''))){S.hist.push({id:uid(),nom:i.nom,date:d,km:c.km,cout:0,note:''});i.date=nd;i.kmDue=nk;save()}}}
@@ -233,7 +252,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(a==='huile')ask('Appoint d’huile',[['l','Litres ajoutés','number',''],['km','Kilométrage','number',c.km]],v=>{S.hist.push({id:uid(),nom:'Appoint huile '+num(v.l)+' L',huile:true,date:today(),km:num(v.km),cout:0,note:''});c.km=Math.max(c.km,num(v.km))});
  if(a==='add')ask('Nouveau véhicule',[['nom','Marque, modèle, moteur','text',''],['plaque','Immatriculation','text',''],['mec','1re mise en circulation','date',''],['km','Kilométrage','number',''],['carb','Carburant : essence, diesel, E85, GPL, électrique','text','essence'],['dist','Distribution : chaîne ou courroie','text','courroie'],['bv','Boîte : manuelle ou automatique','text','manuelle'],['type','Particulière ou utilitaire','text','particulière'],['stage','Reprogrammé ? (oui / non)','text','non']],v=>{const n=fresh();Object.assign(n.car,{nom:v.nom||'Véhicule',plaque:v.plaque,mec:v.mec,km:num(v.km),carburant:v.carb,notes:''});n.items=plan(v);n.rules=2;
    if(v.mec){const ct=n.items.find(x=>x.nom==='Contrôle technique');let d=addMonths(v.mec,48);if(d>=today())ct.date=d}
-   D.cars.push(n);D.cur=D.cars.length-1;S=n;tab='home';setTimeout(()=>alert('Plan indicatif créé. Importez le carnet constructeur depuis Fiche pour l’affiner.'))});
+   D.cars.push(n);D.cur=D.cars.length-1;S=n;tab='home';addPage=false;setTimeout(()=>alert('Plan indicatif créé. Importez le carnet constructeur depuis Fiche pour l’affiner.'))});
  if(a==='prompt')navigator.clipboard.writeText(PROMPT(c)).then(()=>alert('Demande copiée.'),()=>prompt('Copiez ce texte :',PROMPT(c)));
  if(a==='carnet')ask('Importer le carnet',[['t','Collez la réponse','area','']],v=>importCarnet(v.t));
  if(a==='delcar'){if(D.cars.length<2)return alert('Impossible : c’est le seul véhicule.');if(confirm('Supprimer '+c.nom+' et tout son historique ?')){D.cars.splice(D.cars.indexOf(S),1);D.cur=0;S=D.cars[0];tab='home';save()}}
