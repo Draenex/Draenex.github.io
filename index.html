@@ -47,7 +47,25 @@ nav[hidden]{display:none}button:disabled{opacity:.4}button.state{width:100%;text
 #app{min-height:80vh}.dots{display:flex;justify-content:center;align-items:center;gap:8px;height:20px}.dots i{width:8px;height:8px;border-radius:50%;background:#ffffff33;font-style:normal}.dots i.on{width:22px;border-radius:5px;background:#fff}.dots i.plus{background:none;color:#8f9bbd;line-height:8px}
 .newcar{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;height:calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin-bottom:-90px;background:#161e34;border:3px dashed #3563e9;border-radius:30px;font-size:20px}
 .newcar span{font-size:110px;line-height:1;font-weight:200}
+body.locked{overflow:hidden;height:100vh}
+#splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(160deg,#e3eef7,#b7cbdc);cursor:pointer}
+#splash img{width:min(100%,520px);aspect-ratio:1;-webkit-mask-image:radial-gradient(closest-side,#000 78%,#0000);mask-image:radial-gradient(closest-side,#000 78%,#0000);animation:logo 1.1s cubic-bezier(.2,.9,.3,1.3) backwards,float 3.5s ease-in-out 1.1s infinite}
+#splash p{position:absolute;bottom:calc(60px + env(safe-area-inset-bottom));margin:0;color:#24437a;font-weight:700;letter-spacing:.03em;animation:fade 1s .8s backwards,pulse 2s 1.8s infinite}
+#splash.out{animation:leave .6s ease-in forwards;pointer-events:none}
+@keyframes logo{from{opacity:0;transform:scale(.6)}}@keyframes float{50%{transform:translateY(-10px)}}@keyframes pulse{50%{opacity:.35}}
+@keyframes leave{to{opacity:0;transform:scale(1.15);filter:blur(8px)}}
+@keyframes fade{from{opacity:0}}@keyframes up{from{opacity:0;transform:translateY(40px)}}@keyframes left{from{opacity:0;transform:translateX(-60px)}}
+@keyframes right{from{opacity:0;transform:translateX(60px)}}@keyframes zoom{from{opacity:0;transform:scale(.7)}}@keyframes blur{from{opacity:0;filter:blur(12px)}}
+@keyframes spin{from{transform:rotate(-200deg) scale(.4);opacity:0}}@keyframes grow{from{width:0}}
+.enter>*{animation:up .6s .5s ease-out backwards}
+.enter>*:nth-child(1){animation:fade .5s backwards}.enter>*:nth-child(2){animation:zoom .7s .1s ease-out backwards}.enter>*:nth-child(3){animation:left .6s .25s ease-out backwards}.enter>*:nth-child(4){animation:right .6s .35s ease-out backwards}.enter>*:nth-child(5){animation:blur .7s .45s backwards}
+.enter .ring{animation:spin .9s .4s cubic-bezier(.2,.9,.3,1.2) backwards}.enter .bar i{animation:grow 1s .8s ease-out backwards}
+.enter .tile{animation:zoom .5s .6s cubic-bezier(.2,.9,.3,1.3) backwards}.enter .tile:nth-child(2){animation-delay:.7s}.enter .tile:nth-child(3){animation-delay:.8s}.enter .tile:nth-child(4){animation-delay:.9s}.enter .tile:nth-child(5){animation-delay:1s}.enter .tile:nth-child(6){animation-delay:1.1s}
+.enter .group .row:nth-of-type(odd){animation:left .5s .4s backwards}.enter .group .row:nth-of-type(even){animation:right .5s .5s backwards}
+nav.rise{animation:up .6s .6s ease-out backwards}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
+<div id="splash" role="button" tabindex="0" aria-label="Ouvrir l’application"><img src="logo.jpg" alt="Ma Voiture"><p>Touchez l’écran pour démarrer</p></div>
 <div id="app"></div>
 <nav></nav>
 <dialog id="dlg"><form id="form"></form></dialog>
@@ -153,19 +171,26 @@ function home(){const c=S.car,l=S.items,n={late:0,soon:0,ok:0,none:0};l.forEach(
 let filtre='';
 const TITRES={late:'En retard',soon:'Bientôt',ok:'À jour',none:'Inconnu'};
 function filtered(){const l=sorted(S.items.filter(i=>status(i)[0]===filtre));
- return`<h1>${TITRES[filtre]} (${l.length})</h1><button class="sec" data-a="tout">← Toute la check-list</button>`+(l.map(i=>`<div class="row">${line(i)}<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button></div>`).join('')||'<div class="card">✅ Plus aucun point ici.</div>')}
+ return`<h1>${TITRES[filtre]} (${l.length})</h1><button class="sec" data-a="tout">← Toute la check-list</button>`+(l.map(i=>`<div class="row">${line(i)}${status(i)[0]==='ok'?'':`<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button>`}</div>`).join('')||'<div class="card">✅ Plus aucun point ici.</div>')}
 function check(){if(filtre)return filtered();return`<h1>Check-list</h1><p><small>RAS = rien à signaler à ce jour. Fait = réalisé aujourd’hui.</small></p><button data-a="allras">✓ Tout marquer RAS</button>`+GROUPS.map((g,k)=>{const l=sorted(S.items.filter(i=>GROUPS.findIndex(x=>x[1].test(i.nom))===k));if(!l.length)return'';const ok=l.filter(i=>status(i)[0]==='ok').length;
- return`<div class="group"><div class="row"><h2>${g[0]}</h2><small>${ok}/${l.length} ✓</small></div><div class="bar ok"><i style="width:${ok/l.length*100}%"></i></div>${l.map(i=>`<div class="row">${line(i)}<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button></div>`).join('')}</div>`}).join('')+
+ return`<div class="group"><div class="row"><h2>${g[0]}</h2><small>${ok}/${l.length} ✓</small></div><div class="bar ok"><i style="width:${ok/l.length*100}%"></i></div>${l.map(i=>`<div class="row">${line(i)}${status(i)[0]==='ok'?'':`<button class="ras" data-a="ras" data-id="${i.id}">${isState(i)?'RAS':'Fait'}</button>`}</div>`).join('')}</div>`}).join('')+
  `<p><button data-a="edit">+ Point de surveillance</button> <button class="sec" data-a="garage">📤 Fiche garagiste</button></p>`}
 function detail(i){const s=status(i)[0];$('#form').innerHTML=`<h1>${icon(i.nom)} ${esc(i.nom)}</h1><div class="card state ${s}"><div class="ring" style="--p:${used(i)}"><span>${mark[s]}</span></div><div><b>${left(i)}</b><small>${i.date?fr(i.date):''}${i.kmDue?'<br>à '+nb(i.kmDue)+' km':''}</small></div></div>${i.tip?`<p><small>${esc(i.tip)}</small></p>`:''}
  <div class="row"><button type="button" class="sec" id="no">Fermer</button><button type="button" class="sec" data-a="edit" data-id="${i.id}">Régler</button>${isState(i)?`<button type="button" data-a="ras" data-id="${i.id}">RAS ✓</button></div><div class="row" style="margin-top:8px"><button type="button" class="sec" data-a="watch" data-id="${i.id}">⚠️ À surveiller</button><button type="button" class="sec" data-a="done" data-id="${i.id}">🔁 Changé / réparé</button></div>`:`<button type="button" data-a="done" data-id="${i.id}">Valider ✓</button></div>`}`;
  $('#no').onclick=()=>$('#dlg').close();$('#dlg').showModal()}
-let addPage=false;
+let addPage=false,timer;
+/* apparition animée des modules (au démarrage et au changement d'onglet) */
+function enter(){const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');clearTimeout(timer);timer=setTimeout(()=>a.classList.remove('enter'),2000)}
+function launch(){const sp=$('#splash');if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');document.body.classList.remove('locked');scrollTo(0,0);enter();
+ $('nav').classList.add('rise');setTimeout(()=>{sp.remove();$('nav').classList.remove('rise')},900)}
+$('#splash').addEventListener('click',launch);
+$('#splash').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();launch()}});
+document.body.classList.add('locked');
 function slide(dir){const n=D.cars.length,pos=addPage?n:D.cars.indexOf(S),next=Math.max(0,Math.min(n,pos+dir));if(next===pos)return;
  addPage=next===n;if(!addPage){D.cur=next;S=D.cars[next]}save();scrollTo(0,0);
  $('#app').animate([{transform:`translateX(${dir*60}px)`,opacity:.2},{transform:'none',opacity:1}],220)}
 let t0=null;
-document.addEventListener('touchstart',e=>{t0=tab==='home'&&e.touches.length===1&&!$('#dlg').open?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+document.addEventListener('touchstart',e=>{t0=tab==='home'&&!$('#splash')&&e.touches.length===1&&!$('#dlg').open?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
 document.addEventListener('touchend',e=>{if(!t0)return;const x=e.changedTouches[0].clientX-t0[0],y=e.changedTouches[0].clientY-t0[1];t0=null;
  if(Math.abs(x)>60&&Math.abs(x)>Math.abs(y)*1.5)slide(x<0?1:-1)},{passive:true});
 function render(){const c=S.car;let h='';
@@ -224,10 +249,10 @@ function ics(){const t=s=>s.replace(/[\\;,]/g,m=>'\\'+m);const stamp=new Date().
  send('rappels-voiture.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CarnetAuto//FR',...ev,'END:VCALENDAR',''].join('\r\n'))}
 const num=v=>Number(v)||0;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.t){filtre='';addPage=false;tab=b.dataset.t;render();scrollTo(0,0);return}
+ if(b.dataset.t){filtre='';addPage=false;tab=b.dataset.t;render();enter();scrollTo(0,0);return}
  const a=b.dataset.a,id=b.dataset.id,i=S.items.find(x=>x.id===id),c=S.car;
  if(a==='open')detail(i);
- if(a==='filtre'){filtre=id;tab='check';render();scrollTo(0,0);return}
+ if(a==='filtre'){filtre=id;tab='check';render();enter();scrollTo(0,0);return}
  if(a==='tout'){filtre='';render();return}
  if(['ras','watch','allras'].includes(a)&&$('#dlg').open)$('#dlg').close();
  if(a==='ras'){if(isState(i)){i.etat='ok';i.vu=today();save()}else{const d=today(),nd=i.mois?addMonths(d,i.mois):'',nk=i.km?c.km+i.km:0;
